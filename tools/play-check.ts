@@ -1,7 +1,7 @@
 /**
  * Full gameplay integration probe. Needs a running server:
  *
- *   npm start                # in one terminal
+ *   npm run start:debug      # in one terminal
  *   npm run check:play       # in another
  *
  * Logs in as a throwaway account and drives every major gameplay system over
