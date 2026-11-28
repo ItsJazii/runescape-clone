@@ -36,7 +36,7 @@ Run all of these before considering a change done:
 
 1. `npm test` — pure logic (xp table, combat formulas, containers, pathfinding, persistence, tasks).
 2. `npm run build` — typechecks and bundles. **The client is served from `dist/client`, so `npm start` serves a stale bundle until you rebuild.** Console errors that look like real bugs are often just a stale `dist`.
-3. `ALLOW_DEBUG_COMMANDS=1 npm start` (PowerShell: `$env:ALLOW_DEBUG_COMMANDS = '1'; npm start`), then `npm run check:play` — drives movement, every skill, combat, aggression, death, banking, shops, dialogue, prayer, magic and examine against the live server and asserts on the replies. Prints `N passed, M failed`. Plain `npm start` disables debug commands; `npm run dev` enables them. Only set the flag on a local test server.
+3. `npm run start:debug`, then `npm run check:play` — drives movement, every skill, combat, aggression, death, banking, shops, dialogue, prayer, magic and examine against the live server and asserts on the replies. Prints `N passed, M failed`. Plain `npm start` disables debug commands by default; `npm run dev` enables them. Only use `start:debug` on a local test server.
 4. `npm run check:client` — the same game played through the browser: clicks the ground, right-click menus, tabs, inventory, shop, bank. Catches picking/rendering regressions the wire-level probe cannot.
 5. `npm run check:social` — needs a server on :43594 but does not require debug commands.
 6. `npm run shots:tabs` / `npm run shots:world` — read the PNGs in `tools/shots/` to eyeball the interface and the 3D view.

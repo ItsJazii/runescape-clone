@@ -84,7 +84,7 @@ tools/         verification harnesses that play the game over the wire and throu
 ```bash
 npm test             # 122 unit tests, no server needed
 npm run build        # typecheck and bundle
-ALLOW_DEBUG_COMMANDS=1 npm start  # start a local server for the checks
+npm run start:debug  # start a local server for the checks (in a separate terminal)
 npm run check:play   # 91 checks driven over the websocket   (needs a server)
 npm run check:client # 50 checks driven through a real browser (needs a server)
 npm run check:social # friends / ignore / private chat        (needs a server)
