@@ -41,8 +41,8 @@ npm start            # serves the built client and the game on :43594
 | Mouse wheel | Zoom |
 | Enter | Focus the chatbox |
 
-Debug commands are disabled by default and enabled by `npm run dev`. When
-enabled, typing `::help` in chat lists the available commands.
+Debug commands are for local testing. They are disabled by default and
+enabled by `npm run dev` or `npm run start:debug`.
 
 ## What is in the game
 

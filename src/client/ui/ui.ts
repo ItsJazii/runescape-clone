@@ -1145,7 +1145,7 @@ export class UI {
     toggle('Run', this.state.runEnabled, () => this.conn.send({ t: 'toggleRun' }));
     this.text('Camera: arrow keys or middle-drag', PANEL.x + 10, y + 10, '#e8e8e8', { size: 10 });
     this.text('Zoom: mouse wheel', PANEL.x + 10, y + 24, '#e8e8e8', { size: 10 });
-    this.text('Type ::help in chat for commands', PANEL.x + 10, y + 38, '#e8e8e8', { size: 10 });
+    this.text('Debug commands are for local testing', PANEL.x + 10, y + 38, '#e8e8e8', { size: 10 });
   }
 
   private drawEmotesTab(): void {
