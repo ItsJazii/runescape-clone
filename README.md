@@ -41,8 +41,8 @@ npm start            # serves the built client and the game on :43594
 | Mouse wheel | Zoom |
 | Enter | Focus the chatbox |
 
-Typing `::help` in chat lists the debug commands (`::item`, `::tele`,
-`::setlevel`, `::master`, `::heal`, `::empty`, `::pos`, `::players`).
+Debug commands are disabled by default and enabled by `npm run dev`. When
+enabled, typing `::help` in chat lists the available commands.
 
 ## What is in the game
 
@@ -84,6 +84,7 @@ tools/         verification harnesses that play the game over the wire and throu
 ```bash
 npm test             # 122 unit tests, no server needed
 npm run build        # typecheck and bundle
+ALLOW_DEBUG_COMMANDS=1 npm start  # start a local server for the checks
 npm run check:play   # 91 checks driven over the websocket   (needs a server)
 npm run check:client # 50 checks driven through a real browser (needs a server)
 npm run check:social # friends / ignore / private chat        (needs a server)
