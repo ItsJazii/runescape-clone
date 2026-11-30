@@ -2,7 +2,7 @@
  * Plays the game through the real client, the way a person does: clicks in the
  * 3D viewport, uses right-click menus and reads the chatbox back.
  *
- *   npm start
+ *   npm run start:debug
  *   node tools/client-check.mjs
  *
  * Writes screenshots to tools/shots/ and prints a PASS/FAIL report. The point

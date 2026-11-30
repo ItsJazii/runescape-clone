@@ -25,6 +25,7 @@ import {
   sendShop,
   unequipItem,
 } from './actions.ts';
+import { dispatchDebugCommand } from './debug-command.ts';
 import { advanceDialogue } from './dialogue.ts';
 import { Player, normaliseName, sameName } from './player.ts';
 import { createStaticHandler } from './static.ts';
@@ -34,6 +35,7 @@ const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const SAVE_DIR = join(ROOT, 'data', 'players');
 const CLIENT_DIR = join(ROOT, 'dist', 'client');
 const PORT = Number(process.env.PORT ?? DEFAULT_PORT);
+const ALLOW_DEBUG_COMMANDS = process.env.ALLOW_DEBUG_COMMANDS;
 
 try {
   if (!existsSync(SAVE_DIR)) mkdirSync(SAVE_DIR, { recursive: true });
@@ -341,10 +343,7 @@ function handleMessage(player: Player, msg: ClientMessage): void {
     case 'chat': {
       const text = String(msg.text ?? '').slice(0, 80);
       if (!text) return;
-      if (text.startsWith('::')) {
-        handleCommand(player, text.slice(2));
-        return;
-      }
+      if (dispatchDebugCommand(text, player, ALLOW_DEBUG_COMMANDS, (command) => handleCommand(player, command))) return;
       player.chatMessage = text;
       player.chatTicks = 8;
       for (const other of world.activePlayers()) {

@@ -27,6 +27,7 @@ password — type a name and play.
 | --- | --- | --- |
 | `npm run dev` | Server + client with reload | — |
 | `npm start` | Production server, serves `dist/client` | — |
+| `npm run start:debug` | Production-mode server with debug commands, for local testing only | — |
 | `npm run build` | `tsc --noEmit` then `vite build` | — |
 | `npm run typecheck` | Typecheck only, including tests | — |
 | `npm test` | 122 unit tests | no |
@@ -44,14 +45,14 @@ Run all of these before calling a change done:
 1. **`npm test`** — pure logic: the XP table, combat formulas, containers,
    pathfinding, persistence, tasks, and the animation poses.
 2. **`npm run build`** — typechecks *and* rebuilds `dist/client`.
-3. **`npm start`** (or leave `npm run dev` running), then **`npm run check:play`**
+3. **`npm run start:debug`** (or leave `npm run dev` running), then **`npm run check:play`**
    — drives movement, every skill, combat, aggression, death, banking, shops,
    dialogue, prayer, magic and examine against the live server and asserts on
    the replies. Prints `N passed, M failed`.
 4. **`npm run check:client`** — the same game played through a browser: clicking
    the ground, right-click menus, every tab, inventory, shop, bank. Catches
    picking and rendering regressions the wire-level probe cannot see.
-5. **`npm run check:social`**.
+5. **`npm run check:social`** — can use the same server but does not require debug commands.
 6. **`npm run shots:*`** — then actually look at the PNGs in `tools/shots/`.
 
 `check:play` and `check:client` are the real safety net. They are not smoke
@@ -85,6 +86,13 @@ viewport**. Projecting something off-screen and clicking it lands on the side
 panel instead, which looks exactly like broken picking.
 
 ### Debug commands
+
+Debug commands are off by default, including with plain `npm start`.
+`npm run dev` enables them automatically. For `check:play`, `check:client`,
+and the screenshot harnesses against a local production-mode server, start
+it with `npm run start:debug`. This sets `ALLOW_DEBUG_COMMANDS=1` only for the
+server process and its launcher, not your shell. Do not enable debug commands
+on a public server.
 
 Type these in chat: `::help`, `::item <name|id> [amount]`, `::tele <x> <y> [plane]`,
 `::setlevel <skill> <level>`, `::master`, `::heal`, `::empty`, `::pos`, `::players`.

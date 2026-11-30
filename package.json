@@ -6,10 +6,11 @@
   "description": "An Old School RuneScape clone: authoritative 600ms-tick Node server + WebGL2 browser client",
   "scripts": {
     "dev": "concurrently -n server,client -c cyan,magenta \"npm:dev:server\" \"npm:dev:client\"",
-    "dev:server": "tsx watch src/server/index.ts",
+    "dev:server": "cross-env ALLOW_DEBUG_COMMANDS=1 tsx watch src/server/index.ts",
     "dev:client": "vite",
     "build": "tsc --noEmit && vite build",
     "start": "cross-env NODE_ENV=production tsx src/server/index.ts",
+    "start:debug": "cross-env ALLOW_DEBUG_COMMANDS=1 npm start",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test src/test/*.test.ts",
     "check:social": "tsx tools/social-check.ts",
