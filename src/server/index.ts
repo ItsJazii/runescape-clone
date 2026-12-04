@@ -373,7 +373,7 @@ function handleMessage(player: Player, msg: ClientMessage): void {
       const cb = player.makeCallback;
       player.makeCallback = null;
       player.closeInterface();
-      cb?.(Math.max(1, msg.amount), msg.option);
+      if (Number.isSafeInteger(msg.amount) && msg.amount > 0) cb?.(msg.amount, msg.option);
       return;
     }
   }
@@ -493,6 +493,11 @@ function handlePrivateMessage(player: Player, msg: Extract<ClientMessage, { t: '
 /* Banking                                                            */
 /* ------------------------------------------------------------------ */
 
+function isValidAmount(amount: number | undefined): boolean {
+  const value = amount ?? 1;
+  return Number.isSafeInteger(value) && value > 0;
+}
+
 function handleBank(player: Player, msg: Extract<ClientMessage, { t: 'bank' }>): void {
   switch (msg.action) {
     case 'close':
@@ -504,6 +509,7 @@ function handleBank(player: Player, msg: Extract<ClientMessage, { t: 'bank' }>):
       return;
     case 'deposit': {
       if (player.openInterface !== 'bank' || msg.slot === undefined) return;
+      if (!isValidAmount(msg.amount)) return;
       const stack = player.inventory.get(msg.slot);
       if (!stack) return;
       const amount = Math.min(msg.amount ?? 1, player.inventory.count(stack.id));
@@ -547,6 +553,7 @@ function handleBank(player: Player, msg: Extract<ClientMessage, { t: 'bank' }>):
     }
     case 'withdraw': {
       if (player.openInterface !== 'bank' || msg.slot === undefined) return;
+      if (!isValidAmount(msg.amount)) return;
       const stack = player.bank.get(msg.slot);
       if (!stack) return;
       const wanted = Math.min(msg.amount ?? 1, stack.amount);
@@ -594,7 +601,7 @@ function handleShop(player: Player, msg: Extract<ClientMessage, { t: 'shop' }>):
     if (!entry) return;
     const unit = Math.max(1, Math.round((itemDef(entry.item)?.value ?? 1) * shop.sellRate));
     const requested = msg.amount ?? 1;
-    if (!Number.isSafeInteger(requested) || requested <= 0) return;
+    if (!isValidAmount(requested)) return;
     let amount = Math.min(requested, entry.amount);
     if (amount <= 0) {
       player.message('The shop has run out of stock.');
@@ -632,7 +639,7 @@ function handleShop(player: Player, msg: Extract<ClientMessage, { t: 'shop' }>):
     }
     const unit = Math.max(1, Math.round(def.value * shop.buyRate));
     const requested = msg.amount ?? 1;
-    if (!Number.isSafeInteger(requested) || requested <= 0) return;
+    if (!isValidAmount(requested)) return;
     const amount = Math.min(requested, stack.amount);
     player.inventory.removeSlot(msg.slot!, amount);
     player.inventory.add(995, unit * amount);
