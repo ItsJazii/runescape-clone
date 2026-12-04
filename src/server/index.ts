@@ -593,7 +593,9 @@ function handleShop(player: Player, msg: Extract<ClientMessage, { t: 'shop' }>):
     const entry = stock[msg.slot ?? -1];
     if (!entry) return;
     const unit = Math.max(1, Math.round((itemDef(entry.item)?.value ?? 1) * shop.sellRate));
-    let amount = Math.min(msg.amount ?? 1, entry.amount);
+    const requested = msg.amount ?? 1;
+    if (!Number.isSafeInteger(requested) || requested <= 0) return;
+    let amount = Math.min(requested, entry.amount);
     if (amount <= 0) {
       player.message('The shop has run out of stock.');
       return;
@@ -629,7 +631,9 @@ function handleShop(player: Player, msg: Extract<ClientMessage, { t: 'shop' }>):
       return;
     }
     const unit = Math.max(1, Math.round(def.value * shop.buyRate));
-    const amount = Math.min(msg.amount ?? 1, stack.amount);
+    const requested = msg.amount ?? 1;
+    if (!Number.isSafeInteger(requested) || requested <= 0) return;
+    const amount = Math.min(requested, stack.amount);
     player.inventory.removeSlot(msg.slot!, amount);
     player.inventory.add(995, unit * amount);
     const entry = stock.find((s) => s.item === stack.id);

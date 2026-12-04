@@ -147,6 +147,14 @@ describe('Container.removeSlot', () => {
     assert.equal(inv.removeSlot(-1), 0);
     assert.equal(inv.removeSlot(99), 0);
   });
+
+  it('rejects non-positive and fractional amounts', () => {
+    const inv = new Container(4);
+    inv.add(COINS, 10);
+    assert.equal(inv.removeSlot(0, -1), 0);
+    assert.equal(inv.removeSlot(0, 1.5), 0);
+    assert.equal(inv.count(COINS), 10);
+  });
 });
 
 describe('Container slot movement', () => {
