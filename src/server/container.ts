@@ -123,7 +123,7 @@ export class Container {
   }
 
   removeSlot(slot: number, amount = Number.MAX_SAFE_INTEGER): number {
-    if (slot < 0 || slot >= this.size || this.ids[slot] < 0) return 0;
+    if (slot < 0 || slot >= this.size || this.ids[slot] < 0 || !Number.isSafeInteger(amount) || amount <= 0) return 0;
     const take = Math.min(amount, this.amounts[slot]);
     this.amounts[slot] -= take;
     if (this.amounts[slot] <= 0) {
