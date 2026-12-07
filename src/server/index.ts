@@ -6,6 +6,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 
 import '../shared/data/all.ts';
 import { DEFAULT_PORT, TICK_MS } from '../shared/constants.ts';
+import { createPasswordRecord, isValidPassword, verifyPassword } from './auth.ts';
 import { EQUIP_SLOT_COUNT, EquipSlot, itemDef, itemByName, isStackable } from '../shared/data/items.ts';
 import { shopDef } from '../shared/data/shops.ts';
 import { spellById } from '../shared/data/spells.ts';
@@ -56,7 +57,7 @@ function savePath(username: string): string {
   return join(SAVE_DIR, `${file}.json`);
 }
 
-function loadPlayer(username: string): Player {
+function loadPlayer(username: string, password: string): Player | null {
   const player = new Player(username);
   const file = savePath(username);
   if (existsSync(file)) {
@@ -64,6 +65,11 @@ function loadPlayer(username: string): Player {
       player.deserialise(JSON.parse(readFileSync(file, 'utf8')));
     } catch (err) {
       console.error(`Failed to load save for ${username}:`, err);
+    }
+    if (player.passwordHash && player.passwordSalt) {
+      if (!verifyPassword(password, { passwordHash: player.passwordHash, passwordSalt: player.passwordSalt })) return null;
+    } else {
+      ({ passwordHash: player.passwordHash, passwordSalt: player.passwordSalt } = createPasswordRecord(password));
     }
   } else {
     // A fresh account starts with the classic Lumbridge starter kit.
@@ -80,6 +86,7 @@ function loadPlayer(username: string): Player {
     player.inventory.add(303, 1); // Small fishing net
     player.inventory.add(995, 25); // Coins
     player.recalculateBonuses();
+    ({ passwordHash: player.passwordHash, passwordSalt: player.passwordSalt } = createPasswordRecord(password));
   }
   return player;
 }
@@ -117,13 +124,24 @@ wss.on('connection', (socket) => {
     if (!player) {
       if (msg.t !== 'login') return;
       const name = String(msg.name ?? '').trim().slice(0, 12) || 'Guest';
+      const password = typeof msg.password === 'string' ? msg.password : '';
+      if (!isValidPassword(password)) {
+        socket.send(JSON.stringify({ t: 'msg', text: 'Password must be 4-128 characters.', kind: 'system' }));
+        socket.close();
+        return;
+      }
       const existing = world.findPlayer(name);
       if (existing) {
         socket.send(JSON.stringify({ t: 'msg', text: 'That character is already logged in.', kind: 'system' }));
         socket.close();
         return;
       }
-      player = loadPlayer(name);
+      player = loadPlayer(name, password);
+      if (!player) {
+        socket.send(JSON.stringify({ t: 'msg', text: 'Incorrect password.', kind: 'system' }));
+        socket.close();
+        return;
+      }
       world.addPlayer(player);
       sockets.set(player, socket);
       player.send({ t: 'init', index: player.index, name: player.username, tick: world.tick });
@@ -786,4 +804,3 @@ process.on('SIGINT', () => {
 });
 
 export { world };
-

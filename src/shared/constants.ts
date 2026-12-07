@@ -33,6 +33,10 @@ export const VIEW_DISTANCE = 24;
 /** Default server port - 43594 is the real RuneScape game port. */
 export const DEFAULT_PORT = 43594;
 
+/** Password bounds for account login and creation. */
+export const PASSWORD_MIN_LENGTH = 4;
+export const PASSWORD_MAX_LENGTH = 128;
+
 /** Run energy drains once per tick while running; restores while walking/standing. */
 export const MAX_RUN_ENERGY = 100;
 

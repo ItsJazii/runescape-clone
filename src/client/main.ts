@@ -1,5 +1,5 @@
 import '../shared/data/all.ts';
-import { TICK_MS } from '../shared/constants.ts';
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, TICK_MS } from '../shared/constants.ts';
 import { itemDef } from '../shared/data/items.ts';
 import { npcDef } from '../shared/data/npcs.ts';
 import { objectDef } from '../shared/data/objects.ts';
@@ -24,6 +24,7 @@ const worldCanvas = document.getElementById('world') as HTMLCanvasElement;
 const uiCanvas = document.getElementById('ui') as HTMLCanvasElement;
 const loginPanel = document.getElementById('login') as HTMLDivElement;
 const nameInput = document.getElementById('name') as HTMLInputElement;
+const passwordInput = document.getElementById('password') as HTMLInputElement;
 const playButton = document.getElementById('play') as HTMLButtonElement;
 const errorLabel = document.getElementById('err') as HTMLDivElement;
 
@@ -70,10 +71,20 @@ playButton.addEventListener('click', () => startGame());
 nameInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') startGame();
 });
+passwordInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') startGame();
+});
+
 
 function startGame(): void {
   if (started) return;
   const name = nameInput.value.trim() || `Player${Math.floor(Math.random() * 900 + 100)}`;
+  const password = passwordInput.value;
+  if (password.length < PASSWORD_MIN_LENGTH || password.length > PASSWORD_MAX_LENGTH) {
+    errorLabel.textContent = `Password must be ${PASSWORD_MIN_LENGTH}-${PASSWORD_MAX_LENGTH} characters.`;
+    passwordInput.focus();
+    return;
+  }
   errorLabel.textContent = 'Loading world...';
   started = true;
   setTimeout(() => {
@@ -101,7 +112,12 @@ function startGame(): void {
       loginPanel.style.display = 'flex';
       started = false;
     };
-    conn.connect(name);
+    conn.onLoginError = (reason) => {
+      errorLabel.textContent = reason;
+      loginPanel.style.display = 'flex';
+      started = false;
+    };
+    conn.connect(name, password);
     loginPanel.style.display = 'none';
     fitStage();
     requestAnimationFrame(frame);
@@ -916,5 +932,3 @@ Object.defineProperty(window, 'game', {
     },
   },
 });
-
-

@@ -22,6 +22,7 @@ page.on('console', (m) => {
 
 await page.goto('http://localhost:43594/', { waitUntil: 'networkidle' });
 await page.fill('#name', process.argv[2] ?? 'TabShot');
+await page.fill('#password', process.argv[3] ?? 'TabShotPassword');
 await page.click('#play');
 await page.waitForTimeout(6000);
 

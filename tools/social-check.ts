@@ -12,6 +12,7 @@
 import WebSocket from 'ws';
 
 const URL = process.argv[2] ?? 'ws://localhost:43594';
+const PASSWORD = 'SocialCheckPassword';
 
 interface Client {
   ws: WebSocket;
@@ -34,7 +35,7 @@ function connect(name: string): Promise<Client> {
     ws.on('error', (err) => settle(err));
     // A refused login (already online) closes the socket without an init.
     ws.on('close', () => settle(new Error(`${name} was disconnected before logging in`)));
-    ws.on('open', () => ws.send(JSON.stringify({ t: 'login', name })));
+    ws.on('open', () => ws.send(JSON.stringify({ t: 'login', name, password: PASSWORD })));
     ws.on('message', (raw) => {
       const m = JSON.parse(raw.toString());
       if (m.t === 'msg') client.log.push(`[${m.kind}] ${m.text}`);
@@ -139,4 +140,3 @@ console.log(`\n${failures === 0 ? 'ALL CHECKS PASSED' : `${failures} CHECK(S) FA
 alice.ws.close();
 bob2.ws.close();
 process.exit(failures === 0 ? 0 : 1);
-

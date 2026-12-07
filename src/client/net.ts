@@ -8,30 +8,39 @@ export class Connection {
   connected = false;
   onOpen?: () => void;
   onClose?: (reason: string) => void;
+  onLoginError?: (reason: string) => void;
 
   constructor(private readonly state: GameState) {}
 
-  connect(username: string): void {
+  connect(username: string, password: string): void {
     const isDev = location.port === '5173' || location.port === '' || location.protocol === 'file:';
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const url = isDev ? `${proto}//${location.hostname || 'localhost'}:${DEFAULT_PORT}` : `${proto}//${location.host}`;
     const socket = new WebSocket(url);
     this.socket = socket;
+    let loggedIn = false;
+    let loginError = false;
 
     socket.onopen = () => {
       this.connected = true;
-      this.send({ t: 'login', name: username });
+      this.send({ t: 'login', name: username, password });
       for (const msg of this.queue) socket.send(JSON.stringify(msg));
       this.queue.length = 0;
       this.onOpen?.();
     };
     socket.onmessage = (event) => {
       const msg = JSON.parse(event.data as string) as ServerMessage;
+      if (!loggedIn && msg.t === 'msg') {
+        loginError = true;
+        this.onLoginError?.(msg.text);
+        return;
+      }
+      if (msg.t === 'init') loggedIn = true;
       this.state.handle(msg, performance.now());
     };
     socket.onclose = () => {
       this.connected = false;
-      this.onClose?.('Connection to the server was lost.');
+      if (!loginError) this.onClose?.('Connection to the server was lost.');
     };
     socket.onerror = () => {
       if (!this.connected) this.onClose?.('Could not reach the game server. Is it running?');
