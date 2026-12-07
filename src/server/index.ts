@@ -25,7 +25,7 @@ import {
   sendShop,
   unequipItem,
 } from './actions.ts';
-import { createPasswordRecord, isValidPassword, verifyPassword } from './auth.ts';
+import { createPasswordRecord, isValidPassword, LoginThrottle, verifyPassword } from './auth.ts';
 import { dispatchDebugCommand } from './debug-command.ts';
 import { advanceDialogue } from './dialogue.ts';
 import { Player, normaliseName, sameName } from './player.ts';
@@ -46,6 +46,8 @@ try {
 
 const world = new World();
 const sockets = new Map<Player, WebSocket>();
+const pendingLogins = new Set<string>();
+const loginThrottle = new LoginThrottle();
 
 /* ------------------------------------------------------------------ */
 /* Persistence                                                         */
@@ -57,7 +59,7 @@ function savePath(username: string): string {
   return join(SAVE_DIR, `${file}.json`);
 }
 
-function loadPlayer(username: string, password: string): Player | null {
+async function loadPlayer(username: string, password: string): Promise<{ player: Player; needsPassword: boolean } | null> {
   const player = new Player(username);
   const file = savePath(username);
   let needsPassword = true;
@@ -67,7 +69,7 @@ function loadPlayer(username: string, password: string): Player | null {
     if (!needsPassword) {
       const { passwordHash, passwordSalt } = data;
       if (typeof passwordHash !== 'string' || typeof passwordSalt !== 'string'
-        || !verifyPassword(password, { passwordHash, passwordSalt })) return null;
+        || !(await verifyPassword(password, { passwordHash, passwordSalt }))) return null;
     }
     player.deserialise(data);
   } else {
@@ -87,10 +89,9 @@ function loadPlayer(username: string, password: string): Player | null {
     player.recalculateBonuses();
   }
   if (needsPassword) {
-    ({ passwordHash: player.passwordHash, passwordSalt: player.passwordSalt } = createPasswordRecord(password));
-    writeFileSync(file, JSON.stringify(player.serialise()));
+    ({ passwordHash: player.passwordHash, passwordSalt: player.passwordSalt } = await createPasswordRecord(password));
   }
-  return player;
+  return { player, needsPassword };
 }
 
 function savePlayer(player: Player): void {
@@ -112,10 +113,18 @@ const wss = new WebSocketServer({ server: http });
 /* Connection handling                                                 */
 /* ------------------------------------------------------------------ */
 
-wss.on('connection', (socket) => {
+wss.on('connection', (socket, request) => {
   let player: Player | null = null;
+  let loggingIn = false;
+  const ip = request.socket.remoteAddress ?? '';
 
-  socket.on('message', (raw) => {
+  function refuseLogin(text: string): void {
+    if (socket.readyState !== socket.OPEN) return;
+    socket.send(JSON.stringify({ t: 'msg', text, kind: 'system' }));
+    socket.close();
+  }
+
+  socket.on('message', async (raw) => {
     if (socket.readyState !== socket.OPEN) return;
     let msg: ClientMessage;
     try {
@@ -125,32 +134,46 @@ wss.on('connection', (socket) => {
     }
 
     if (!player) {
-      if (msg?.t !== 'login') return;
-      const name = String(msg.name ?? '').trim().slice(0, 12) || 'Guest';
+      if (msg?.t !== 'login' || loggingIn) return;
+      const finishAttempt = loginThrottle.begin(ip);
+      if (!finishAttempt) {
+        refuseLogin('Too many login attempts. Try again in a minute.');
+        return;
+      }
+      const name = (typeof msg.name === 'string' ? msg.name.trim().slice(0, 12) : '') || 'Guest';
       const password = msg.password;
       if (!isValidPassword(password)) {
-        socket.send(JSON.stringify({ t: 'msg', text: `Password must be ${PASSWORD_MIN_LENGTH}-${PASSWORD_MAX_LENGTH} characters.`, kind: 'system' }));
-        socket.close();
+        finishAttempt(true);
+        refuseLogin(`Password must be ${PASSWORD_MIN_LENGTH}-${PASSWORD_MAX_LENGTH} characters.`);
         return;
       }
-      const existing = world.findPlayer(name);
-      if (existing) {
-        socket.send(JSON.stringify({ t: 'msg', text: 'That character is already logged in.', kind: 'system' }));
-        socket.close();
+      const file = savePath(name);
+      if (pendingLogins.has(file) || world.activePlayers().some((online) => savePath(online.username) === file)) {
+        finishAttempt(false);
+        refuseLogin('That character is already logging in or logged in.');
         return;
       }
+      loggingIn = true;
+      pendingLogins.add(file);
+      let failed = false;
       try {
-        player = loadPlayer(name, password);
+        const login = await loadPlayer(name, password);
+        if (!login) {
+          failed = true;
+          refuseLogin('Incorrect password.');
+          return;
+        }
+        if (socket.readyState !== socket.OPEN) return;
+        if (login.needsPassword) writeFileSync(file, JSON.stringify(login.player.serialise()));
+        player = login.player;
       } catch {
         console.error(`Failed to load or create save for ${name}.`);
-        socket.send(JSON.stringify({ t: 'msg', text: 'Could not load or create this character.', kind: 'system' }));
-        socket.close();
+        refuseLogin('Could not load or create this character.');
         return;
-      }
-      if (!player) {
-        socket.send(JSON.stringify({ t: 'msg', text: 'Incorrect password.', kind: 'system' }));
-        socket.close();
-        return;
+      } finally {
+        pendingLogins.delete(file);
+        loggingIn = false;
+        finishAttempt(failed);
       }
       world.addPlayer(player);
       sockets.set(player, socket);
