@@ -5,8 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer, type WebSocket } from 'ws';
 
 import '../shared/data/all.ts';
-import { DEFAULT_PORT, TICK_MS } from '../shared/constants.ts';
-import { createPasswordRecord, isValidPassword, verifyPassword } from './auth.ts';
+import { DEFAULT_PORT, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, TICK_MS } from '../shared/constants.ts';
 import { EQUIP_SLOT_COUNT, EquipSlot, itemDef, itemByName, isStackable } from '../shared/data/items.ts';
 import { shopDef } from '../shared/data/shops.ts';
 import { spellById } from '../shared/data/spells.ts';
@@ -26,6 +25,7 @@ import {
   sendShop,
   unequipItem,
 } from './actions.ts';
+import { createPasswordRecord, isValidPassword, verifyPassword } from './auth.ts';
 import { dispatchDebugCommand } from './debug-command.ts';
 import { advanceDialogue } from './dialogue.ts';
 import { Player, normaliseName, sameName } from './player.ts';
@@ -60,17 +60,16 @@ function savePath(username: string): string {
 function loadPlayer(username: string, password: string): Player | null {
   const player = new Player(username);
   const file = savePath(username);
+  let needsPassword = true;
   if (existsSync(file)) {
-    try {
-      player.deserialise(JSON.parse(readFileSync(file, 'utf8')));
-    } catch (err) {
-      console.error(`Failed to load save for ${username}:`, err);
+    const data = JSON.parse(readFileSync(file, 'utf8'));
+    needsPassword = !Object.hasOwn(data, 'passwordHash') && !Object.hasOwn(data, 'passwordSalt');
+    if (!needsPassword) {
+      const { passwordHash, passwordSalt } = data;
+      if (typeof passwordHash !== 'string' || typeof passwordSalt !== 'string'
+        || !verifyPassword(password, { passwordHash, passwordSalt })) return null;
     }
-    if (player.passwordHash && player.passwordSalt) {
-      if (!verifyPassword(password, { passwordHash: player.passwordHash, passwordSalt: player.passwordSalt })) return null;
-    } else {
-      ({ passwordHash: player.passwordHash, passwordSalt: player.passwordSalt } = createPasswordRecord(password));
-    }
+    player.deserialise(data);
   } else {
     // A fresh account starts with the classic Lumbridge starter kit.
     player.inventory.add(1277, 1); // Bronze sword
@@ -86,7 +85,10 @@ function loadPlayer(username: string, password: string): Player | null {
     player.inventory.add(303, 1); // Small fishing net
     player.inventory.add(995, 25); // Coins
     player.recalculateBonuses();
+  }
+  if (needsPassword) {
     ({ passwordHash: player.passwordHash, passwordSalt: player.passwordSalt } = createPasswordRecord(password));
+    writeFileSync(file, JSON.stringify(player.serialise()));
   }
   return player;
 }
@@ -114,6 +116,7 @@ wss.on('connection', (socket) => {
   let player: Player | null = null;
 
   socket.on('message', (raw) => {
+    if (socket.readyState !== socket.OPEN) return;
     let msg: ClientMessage;
     try {
       msg = JSON.parse(raw.toString());
@@ -122,11 +125,11 @@ wss.on('connection', (socket) => {
     }
 
     if (!player) {
-      if (msg.t !== 'login') return;
+      if (msg?.t !== 'login') return;
       const name = String(msg.name ?? '').trim().slice(0, 12) || 'Guest';
-      const password = typeof msg.password === 'string' ? msg.password : '';
+      const password = msg.password;
       if (!isValidPassword(password)) {
-        socket.send(JSON.stringify({ t: 'msg', text: 'Password must be 4-128 characters.', kind: 'system' }));
+        socket.send(JSON.stringify({ t: 'msg', text: `Password must be ${PASSWORD_MIN_LENGTH}-${PASSWORD_MAX_LENGTH} characters.`, kind: 'system' }));
         socket.close();
         return;
       }
@@ -136,7 +139,14 @@ wss.on('connection', (socket) => {
         socket.close();
         return;
       }
-      player = loadPlayer(name, password);
+      try {
+        player = loadPlayer(name, password);
+      } catch {
+        console.error(`Failed to load or create save for ${name}.`);
+        socket.send(JSON.stringify({ t: 'msg', text: 'Could not load or create this character.', kind: 'system' }));
+        socket.close();
+        return;
+      }
       if (!player) {
         socket.send(JSON.stringify({ t: 'msg', text: 'Incorrect password.', kind: 'system' }));
         socket.close();

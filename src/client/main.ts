@@ -75,7 +75,6 @@ passwordInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') startGame();
 });
 
-
 function startGame(): void {
   if (started) return;
   const name = nameInput.value.trim() || `Player${Math.floor(Math.random() * 900 + 100)}`;
@@ -89,19 +88,23 @@ function startGame(): void {
   started = true;
   setTimeout(() => {
     try {
-      renderer = new Renderer(worldCanvas);
-      scene = new WorldScene(renderer);
-      ui.minimapImage = scene.minimap;
-      ui.minimapOrigin = { x: scene.map.minX, y: scene.map.minY };
-      ui.onResetCamera = () => {
-        camera.yaw = 0;
-        camera.pitch = CAMERA_DEFAULT_PITCH;
-        camera.distance = CAMERA_DEFAULT_DISTANCE;
-      };
-      ui.onLogout = () => {
-        conn.close();
-        location.reload();
-      };
+      if (!scene) {
+        renderer = new Renderer(worldCanvas);
+        scene = new WorldScene(renderer);
+        ui.minimapImage = scene.minimap;
+        ui.minimapOrigin = { x: scene.map.minX, y: scene.map.minY };
+        ui.onResetCamera = () => {
+          camera.yaw = 0;
+          camera.pitch = CAMERA_DEFAULT_PITCH;
+          camera.distance = CAMERA_DEFAULT_DISTANCE;
+        };
+        ui.onLogout = () => {
+          conn.close();
+          location.reload();
+        };
+        fitStage();
+        requestAnimationFrame(frame);
+      }
     } catch (err) {
       errorLabel.textContent = String(err);
       started = false;
@@ -112,15 +115,8 @@ function startGame(): void {
       loginPanel.style.display = 'flex';
       started = false;
     };
-    conn.onLoginError = (reason) => {
-      errorLabel.textContent = reason;
-      loginPanel.style.display = 'flex';
-      started = false;
-    };
     conn.connect(name, password);
     loginPanel.style.display = 'none';
-    fitStage();
-    requestAnimationFrame(frame);
   }, 30);
 }
 

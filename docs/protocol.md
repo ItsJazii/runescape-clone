@@ -58,7 +58,8 @@ Passwords are required on every login, are never stored in plaintext, and must
 be between 4 and 128 characters. A new character stores a salted scrypt hash;
 an older save without password metadata is claimed by the first successful
 login and receives the same metadata. A wrong password is refused with a
-system message and the socket is closed.
+system message and the socket is closed. Use HTTPS/WSS outside local
+development so passwords are encrypted in transit.
 
 ## Server to client
 

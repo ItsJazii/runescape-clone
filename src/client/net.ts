@@ -8,7 +8,6 @@ export class Connection {
   connected = false;
   onOpen?: () => void;
   onClose?: (reason: string) => void;
-  onLoginError?: (reason: string) => void;
 
   constructor(private readonly state: GameState) {}
 
@@ -19,7 +18,7 @@ export class Connection {
     const socket = new WebSocket(url);
     this.socket = socket;
     let loggedIn = false;
-    let loginError = false;
+    let closeReason: string | undefined;
 
     socket.onopen = () => {
       this.connected = true;
@@ -31,8 +30,7 @@ export class Connection {
     socket.onmessage = (event) => {
       const msg = JSON.parse(event.data as string) as ServerMessage;
       if (!loggedIn && msg.t === 'msg') {
-        loginError = true;
-        this.onLoginError?.(msg.text);
+        closeReason = msg.text;
         return;
       }
       if (msg.t === 'init') loggedIn = true;
@@ -40,10 +38,10 @@ export class Connection {
     };
     socket.onclose = () => {
       this.connected = false;
-      if (!loginError) this.onClose?.('Connection to the server was lost.');
+      this.onClose?.(closeReason ?? 'Connection to the server was lost.');
     };
     socket.onerror = () => {
-      if (!this.connected) this.onClose?.('Could not reach the game server. Is it running?');
+      if (!this.connected) closeReason = 'Could not reach the game server. Is it running?';
     };
   }
 
