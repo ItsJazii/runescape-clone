@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer, type WebSocket } from 'ws';
@@ -29,6 +29,7 @@ import { createPasswordRecord, isValidPassword, LoginThrottle, verifyPassword } 
 import { dispatchDebugCommand } from './debug-command.ts';
 import { advanceDialogue } from './dialogue.ts';
 import { Player, normaliseName, sameName } from './player.ts';
+import { writeSaveFile } from './save-file.ts';
 import { createStaticHandler } from './static.ts';
 import { World } from './world.ts';
 
@@ -94,9 +95,13 @@ async function loadPlayer(username: string, password: string): Promise<{ player:
   return { player, needsPassword };
 }
 
+function writePlayerSave(player: Player): void {
+  writeSaveFile(savePath(player.username), JSON.stringify(player.serialise()));
+}
+
 function savePlayer(player: Player): void {
   try {
-    writeFileSync(savePath(player.username), JSON.stringify(player.serialise()));
+    writePlayerSave(player);
   } catch (err) {
     console.error(`Failed to save ${player.username}:`, err);
   }
@@ -164,7 +169,7 @@ wss.on('connection', (socket, request) => {
           return;
         }
         if (socket.readyState !== socket.OPEN) return;
-        if (login.needsPassword) writeFileSync(file, JSON.stringify(login.player.serialise()));
+        if (login.needsPassword) writePlayerSave(login.player);
         player = login.player;
       } catch {
         console.error(`Failed to load or create save for ${name}.`);
