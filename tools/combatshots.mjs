@@ -43,6 +43,7 @@ const nearest = (npcName) =>
 
 await page.goto(url, { waitUntil: 'networkidle' });
 await page.fill('#name', name);
+await page.fill('#password', process.argv[4] ?? 'CombatShotPassword');
 await page.click('#play');
 await page.waitForFunction(() => window.game?.self, null, { timeout: 20000 });
 

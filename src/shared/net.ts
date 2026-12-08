@@ -7,7 +7,7 @@ import type { Bonuses } from './combat.ts';
 /* ------------------------------------------------------------------ */
 
 export type ClientMessage =
-  | { t: 'login'; name: string }
+  | { t: 'login'; name: string; password: string }
   | { t: 'walk'; x: number; y: number; ctrl?: boolean }
   | { t: 'walkMinimap'; x: number; y: number }
   | { t: 'objectAction'; id: number; x: number; y: number; action: string }

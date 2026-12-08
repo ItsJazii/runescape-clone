@@ -24,7 +24,7 @@ and flushed on connect, with `login` always first.
 
 | `t` | Payload | Purpose |
 | --- | --- | --- |
-| `login` | `name` | Join the world under a display name |
+| `login` | `name`, `password` | Join or create a character; passwords must be 4-128 characters |
 | `walk` | `x`, `y`, `ctrl?` | Walk to a tile |
 | `walkMinimap` | `x`, `y` | Walk to a tile picked on the minimap |
 | `objectAction` | `id`, `x`, `y`, `action` | Interact with scenery (Chop, Mine, Open, Climb-up...) |
@@ -53,6 +53,13 @@ and flushed on connect, with `login` always first.
 | `closeInterface` | — | Close whatever is open |
 | `makeAmount` | `amount`, `option` | Answer a "how many?" prompt |
 | `ping` | — | Keepalive; answered with `pong` |
+
+Passwords are required on every login, are never stored in plaintext, and must
+be between 4 and 128 characters. A new character stores a salted scrypt hash;
+an older save without password metadata is claimed by the first successful
+login and receives the same metadata. A wrong password is refused with a
+system message and the socket is closed. Use HTTPS/WSS outside local
+development so passwords are encrypted in transit.
 
 ## Server to client
 

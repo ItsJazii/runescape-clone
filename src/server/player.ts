@@ -51,6 +51,8 @@ export interface DialogueState {
 export class Player extends Entity {
   readonly username: string;
   readonly outgoing: ServerMessage[] = [];
+  passwordHash: string | null = null;
+  passwordSalt: string | null = null;
 
   xp: Float64Array = new Float64Array(SKILL_COUNT);
   levels: Int32Array = new Int32Array(SKILL_COUNT);
@@ -430,6 +432,8 @@ export class Player extends Entity {
   serialise(): Record<string, unknown> {
     return {
       username: this.username,
+      passwordHash: this.passwordHash,
+      passwordSalt: this.passwordSalt,
       x: this.x,
       y: this.y,
       plane: this.plane,
@@ -453,6 +457,10 @@ export class Player extends Entity {
   }
 
   deserialise(data: Record<string, any>): void {
+    if (typeof data.passwordHash === 'string' && typeof data.passwordSalt === 'string') {
+      this.passwordHash = data.passwordHash;
+      this.passwordSalt = data.passwordSalt;
+    }
     if (Array.isArray(data.xp)) for (let i = 0; i < SKILL_COUNT; i++) this.xp[i] = data.xp[i] ?? 0;
     if (Array.isArray(data.levels)) for (let i = 0; i < SKILL_COUNT; i++) this.levels[i] = data.levels[i] ?? 1;
     this.x = data.x ?? this.x;

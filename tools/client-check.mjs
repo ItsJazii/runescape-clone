@@ -17,6 +17,7 @@ mkdirSync(OUT, { recursive: true });
 
 const url = process.argv[2] ?? 'http://localhost:43594/';
 const name = process.argv[3] ?? 'Tester';
+const password = process.argv[4] ?? 'ClientCheckPassword';
 
 const browser = await chromium.launch({
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-gpu-sandbox'],
@@ -80,6 +81,7 @@ async function until(fn, ticks = 20, arg) {
 heading('login');
 await page.goto(url, { waitUntil: 'networkidle' });
 await page.fill('#name', name);
+await page.fill('#password', password);
 await page.click('#play');
 await wait(6000);
 await shot('c00-login');

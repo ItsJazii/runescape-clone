@@ -188,7 +188,8 @@ crops.
   draining back to base.
 - **Persistence** — one JSON file per character in `data/players/`, holding
   skills, all three containers, position, quest stages, tasks, friends and
-  ignores. There is no password; the display name *is* the account.
+  ignores, and a scrypt-hashed password. Passwords must be 4-128 characters;
+  saves from before password authentication are claimed on their next login.
 
 ## Not implemented
 

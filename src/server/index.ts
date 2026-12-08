@@ -1,11 +1,11 @@
 import { createServer } from 'node:http';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer, type WebSocket } from 'ws';
 
 import '../shared/data/all.ts';
-import { DEFAULT_PORT, TICK_MS } from '../shared/constants.ts';
+import { DEFAULT_PORT, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, TICK_MS } from '../shared/constants.ts';
 import { EQUIP_SLOT_COUNT, EquipSlot, itemDef, itemByName, isStackable } from '../shared/data/items.ts';
 import { shopDef } from '../shared/data/shops.ts';
 import { spellById } from '../shared/data/spells.ts';
@@ -25,9 +25,11 @@ import {
   sendShop,
   unequipItem,
 } from './actions.ts';
+import { createPasswordRecord, isValidPassword, LoginThrottle, verifyPassword } from './auth.ts';
 import { dispatchDebugCommand } from './debug-command.ts';
 import { advanceDialogue } from './dialogue.ts';
 import { Player, normaliseName, sameName } from './player.ts';
+import { writeSaveFile } from './save-file.ts';
 import { createStaticHandler } from './static.ts';
 import { World } from './world.ts';
 
@@ -45,6 +47,8 @@ try {
 
 const world = new World();
 const sockets = new Map<Player, WebSocket>();
+const pendingLogins = new Set<string>();
+const loginThrottle = new LoginThrottle();
 
 /* ------------------------------------------------------------------ */
 /* Persistence                                                         */
@@ -56,15 +60,19 @@ function savePath(username: string): string {
   return join(SAVE_DIR, `${file}.json`);
 }
 
-function loadPlayer(username: string): Player {
+async function loadPlayer(username: string, password: string): Promise<{ player: Player; needsPassword: boolean } | null> {
   const player = new Player(username);
   const file = savePath(username);
+  let needsPassword = true;
   if (existsSync(file)) {
-    try {
-      player.deserialise(JSON.parse(readFileSync(file, 'utf8')));
-    } catch (err) {
-      console.error(`Failed to load save for ${username}:`, err);
+    const data = JSON.parse(readFileSync(file, 'utf8'));
+    needsPassword = !Object.hasOwn(data, 'passwordHash') && !Object.hasOwn(data, 'passwordSalt');
+    if (!needsPassword) {
+      const { passwordHash, passwordSalt } = data;
+      if (typeof passwordHash !== 'string' || typeof passwordSalt !== 'string'
+        || !(await verifyPassword(password, { passwordHash, passwordSalt }))) return null;
     }
+    player.deserialise(data);
   } else {
     // A fresh account starts with the classic Lumbridge starter kit.
     player.inventory.add(1277, 1); // Bronze sword
@@ -81,12 +89,19 @@ function loadPlayer(username: string): Player {
     player.inventory.add(995, 25); // Coins
     player.recalculateBonuses();
   }
-  return player;
+  if (needsPassword) {
+    ({ passwordHash: player.passwordHash, passwordSalt: player.passwordSalt } = await createPasswordRecord(password));
+  }
+  return { player, needsPassword };
+}
+
+function writePlayerSave(player: Player): void {
+  writeSaveFile(savePath(player.username), JSON.stringify(player.serialise()));
 }
 
 function savePlayer(player: Player): void {
   try {
-    writeFileSync(savePath(player.username), JSON.stringify(player.serialise()));
+    writePlayerSave(player);
   } catch (err) {
     console.error(`Failed to save ${player.username}:`, err);
   }
@@ -103,10 +118,19 @@ const wss = new WebSocketServer({ server: http });
 /* Connection handling                                                 */
 /* ------------------------------------------------------------------ */
 
-wss.on('connection', (socket) => {
+wss.on('connection', (socket, request) => {
   let player: Player | null = null;
+  let loggingIn = false;
+  const ip = request.socket.remoteAddress ?? '';
 
-  socket.on('message', (raw) => {
+  function refuseLogin(text: string): void {
+    if (socket.readyState !== socket.OPEN) return;
+    socket.send(JSON.stringify({ t: 'msg', text, kind: 'system' }));
+    socket.close();
+  }
+
+  socket.on('message', async (raw) => {
+    if (socket.readyState !== socket.OPEN) return;
     let msg: ClientMessage;
     try {
       msg = JSON.parse(raw.toString());
@@ -115,15 +139,47 @@ wss.on('connection', (socket) => {
     }
 
     if (!player) {
-      if (msg.t !== 'login') return;
-      const name = String(msg.name ?? '').trim().slice(0, 12) || 'Guest';
-      const existing = world.findPlayer(name);
-      if (existing) {
-        socket.send(JSON.stringify({ t: 'msg', text: 'That character is already logged in.', kind: 'system' }));
-        socket.close();
+      if (msg?.t !== 'login' || loggingIn) return;
+      const finishAttempt = loginThrottle.begin(ip);
+      if (!finishAttempt) {
+        refuseLogin('Too many login attempts. Try again in a minute.');
         return;
       }
-      player = loadPlayer(name);
+      const name = (typeof msg.name === 'string' ? msg.name.trim().slice(0, 12) : '') || 'Guest';
+      const password = msg.password;
+      if (!isValidPassword(password)) {
+        finishAttempt(true);
+        refuseLogin(`Password must be ${PASSWORD_MIN_LENGTH}-${PASSWORD_MAX_LENGTH} characters.`);
+        return;
+      }
+      const file = savePath(name);
+      if (pendingLogins.has(file) || world.activePlayers().some((online) => savePath(online.username) === file)) {
+        finishAttempt(false);
+        refuseLogin('That character is already logging in or logged in.');
+        return;
+      }
+      loggingIn = true;
+      pendingLogins.add(file);
+      let failed = false;
+      try {
+        const login = await loadPlayer(name, password);
+        if (!login) {
+          failed = true;
+          refuseLogin('Incorrect password.');
+          return;
+        }
+        if (socket.readyState !== socket.OPEN) return;
+        if (login.needsPassword) writePlayerSave(login.player);
+        player = login.player;
+      } catch {
+        console.error(`Failed to load or create save for ${name}.`);
+        refuseLogin('Could not load or create this character.');
+        return;
+      } finally {
+        pendingLogins.delete(file);
+        loggingIn = false;
+        finishAttempt(failed);
+      }
       world.addPlayer(player);
       sockets.set(player, socket);
       player.send({ t: 'init', index: player.index, name: player.username, tick: world.tick });
@@ -786,4 +842,3 @@ process.on('SIGINT', () => {
 });
 
 export { world };
-

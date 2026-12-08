@@ -19,6 +19,7 @@ import type { ClientMessage, ServerMessage, NetNpc, NetPlayer, NetGroundItem } f
 
 const URL = process.argv[2] ?? 'ws://localhost:43594';
 const NAME = process.argv[3] ?? 'Probe';
+const PASSWORD = process.argv[4] ?? 'ProbePassword';
 
 const world = getWorld().map;
 const collision = getWorld().collision;
@@ -54,12 +55,12 @@ class Client {
   projectiles: string[] = [];
   sounds: string[] = [];
 
-  connect(name: string): Promise<void> {
+  connect(name: string, password: string): Promise<void> {
     return new Promise((resolve, reject) => {
       this.ws = new WebSocket(URL);
       const timer = setTimeout(() => reject(new Error('no init packet')), 15_000);
       this.ws.on('error', reject);
-      this.ws.on('open', () => this.ws.send(JSON.stringify({ t: 'login', name })));
+      this.ws.on('open', () => this.ws.send(JSON.stringify({ t: 'login', name, password })));
       this.ws.on('message', (raw) => {
         const m: ServerMessage = JSON.parse(raw.toString());
         this.handle(m);
@@ -254,7 +255,7 @@ function nearestObject(id: number, x: number, y: number, plane = 0) {
 /* ------------------------------------------------------------------ */
 
 const c = new Client();
-await c.connect(NAME);
+await c.connect(NAME, PASSWORD);
 await wait(1200);
 
 heading('login & initial state');

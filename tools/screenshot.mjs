@@ -22,6 +22,7 @@ page.on('pageerror', (err) => errors.push(`[pageerror] ${err.message}\n${err.sta
 
 await page.goto(url, { waitUntil: 'networkidle' });
 await page.fill('#name', 'Devin');
+await page.fill('#password', 'DevinPassword');
 await page.click('#play');
 await page.waitForTimeout(6000);
 await page.screenshot({ path: `${OUT}/00-login.png` });

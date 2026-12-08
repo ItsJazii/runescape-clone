@@ -17,9 +17,10 @@ npm install
 npm run dev          # server on :43594, client with hot reload on :5173
 ```
 
-Open <http://localhost:5173/>, type a display name and press **Play**. There is
-no password and no registration — the name becomes your character, saved to
-`data/players/<name>.json`.
+Open <http://localhost:5173/>, type a display name and password, and press
+**Play**. New characters are saved to `data/players/<name>.json`; older saves
+are claimed by the first successful login after password authentication is
+enabled.
 
 For a production run:
 

@@ -18,8 +18,8 @@ Play on <http://localhost:5173/>. The client detects port 5173 and connects its
 websocket across to 43594 (see [protocol.md](protocol.md#connecting)), so both
 ports need to be up.
 
-There is no build step in development, no transpile cache to clear, and no
-password — type a name and play.
+There is no build step in development and no transpile cache to clear; type a
+name and password, then play.
 
 ## Commands
 
