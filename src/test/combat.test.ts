@@ -284,4 +284,23 @@ describe('manual combat spell timing', () => {
     assert.equal(attacker.inventory.count(556), 1);
     assert.equal(attacker.inventory.count(558), 1);
   });
+
+  it('keeps the current attack target when a cooldown cast is rejected', () => {
+    const world = new World();
+    const attacker = new Player('Attacker');
+    const currentTarget = new Player('CurrentTarget');
+    const npc = world.npcs[0];
+    assert.ok(npc);
+    attacker.target = currentTarget;
+    attacker.attackDelay = 5;
+    attacker.inventory.add(556, 1);
+    attacker.inventory.add(558, 1);
+
+    handleSpell(world, attacker, 0, 'npc', npc.index);
+
+    assert.equal(attacker.target, currentTarget);
+    assert.equal(attacker.pending, null);
+    assert.equal(attacker.inventory.count(556), 1);
+    assert.equal(attacker.inventory.count(558), 1);
+  });
 });
