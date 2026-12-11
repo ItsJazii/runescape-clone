@@ -179,6 +179,7 @@ function performRangedAttack(world: World, player: Player, target: Entity): void
 }
 
 export function castCombatSpell(world: World, player: Player, target: Entity, spell: SpellDef, autocast: boolean): boolean {
+  if (player.attackDelay > 0) return false;
   if (player.levels[Skill.MAGIC] < spell.level) {
     player.message(`Your Magic level is not high enough for this spell.`);
     return false;

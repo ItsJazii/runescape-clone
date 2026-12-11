@@ -17,6 +17,7 @@ import {
 } from '../shared/combat.ts';
 import '../shared/data/all.ts';
 import { applyDamage } from '../server/combat.ts';
+import { handleSpell } from '../server/actions.ts';
 import { Player } from '../server/player.ts';
 import { World } from '../server/world.ts';
 
@@ -260,5 +261,46 @@ describe('flinching when hit', () => {
     drainHitQueue(world);
     assert.equal(target.animation, 'block');
     assert.equal(target.hitpoints, target.maxHitpoints - 4);
+  });
+});
+
+describe('manual combat spell timing', () => {
+  it('does not allow casts while the attack delay is active', () => {
+    const world = new World();
+    const attacker = new Player('Attacker');
+    const target = new Player('Target');
+    world.addPlayer(attacker);
+    world.addPlayer(target);
+    attacker.inventory.add(556, 2);
+    attacker.inventory.add(558, 2);
+
+    handleSpell(world, attacker, 0, 'player', target.index);
+    assert.equal(attacker.attackDelay, 5);
+    assert.equal(attacker.inventory.count(556), 1);
+    assert.equal(attacker.inventory.count(558), 1);
+
+    handleSpell(world, attacker, 0, 'player', target.index);
+    assert.equal(attacker.attackDelay, 5);
+    assert.equal(attacker.inventory.count(556), 1);
+    assert.equal(attacker.inventory.count(558), 1);
+  });
+
+  it('keeps the current attack target when a cooldown cast is rejected', () => {
+    const world = new World();
+    const attacker = new Player('Attacker');
+    const currentTarget = new Player('CurrentTarget');
+    const npc = world.npcs[0];
+    assert.ok(npc);
+    attacker.target = currentTarget;
+    attacker.attackDelay = 5;
+    attacker.inventory.add(556, 1);
+    attacker.inventory.add(558, 1);
+
+    handleSpell(world, attacker, 0, 'npc', npc.index);
+
+    assert.equal(attacker.target, currentTarget);
+    assert.equal(attacker.pending, null);
+    assert.equal(attacker.inventory.count(556), 1);
+    assert.equal(attacker.inventory.count(558), 1);
   });
 });

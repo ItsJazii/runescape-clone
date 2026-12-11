@@ -1196,6 +1196,7 @@ export function handleSpell(
 
   switch (spell.kind) {
     case SpellKind.COMBAT: {
+      if (player.attackDelay > 0) return;
       if (targetType === 'npc' && target !== undefined) {
         const npc = world.npcs[target];
         if (!npc || npc.dead) return;
