@@ -112,7 +112,7 @@ function savePlayer(player: Player): void {
 /* ------------------------------------------------------------------ */
 
 const http = createServer(createStaticHandler(CLIENT_DIR));
-const wss = new WebSocketServer({ server: http });
+const wss = new WebSocketServer({ server: http, maxPayload: 64 * 1024 });
 
 /* ------------------------------------------------------------------ */
 /* Connection handling                                                 */
