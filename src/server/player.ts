@@ -16,6 +16,7 @@ import type { ServerMessage } from '../shared/net.ts';
 import { SKILL_COUNT, Skill, clampXp, combatLevelFromArray, levelForXp, startingXp, xpForLevel, SKILL_NAMES } from '../shared/skills.ts';
 import { Container } from './container.ts';
 import { Entity } from './entity.ts';
+import { MessageRateLimiter } from './message-rate-limit.ts';
 
 export interface PlayerAction {
   name: string;
@@ -97,6 +98,7 @@ export class Player extends Entity {
   dialogue: DialogueState | null = null;
   /** Pending "how many?" prompt. */
   makeCallback: ((amount: number, option: number) => void) | null = null;
+  readonly messageRateLimiter = new MessageRateLimiter();
 
   /** Appearance: [gender, hair, beard, torso, arms, legs, hairColour, torsoColour, legsColour, skinColour]. */
   look: number[] = [0, 0, 0, 0, 0, 0, 6, 20, 30, 4];
