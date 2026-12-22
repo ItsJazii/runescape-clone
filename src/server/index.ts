@@ -400,6 +400,7 @@ function handleMessage(player: Player, msg: ClientMessage): void {
       const text = String(msg.text ?? '').slice(0, 80);
       if (!text) return;
       if (dispatchDebugCommand(text, player, ALLOW_DEBUG_COMMANDS, (command) => handleCommand(player, command))) return;
+      if (!player.messageRateLimiter.allow()) return;
       player.chatMessage = text;
       player.chatTicks = 8;
       for (const other of world.activePlayers()) {
@@ -531,6 +532,7 @@ function handlePrivateMessage(player: Player, msg: Extract<ClientMessage, { t: '
   const name = String(msg.name ?? '').trim().slice(0, 12);
   const text = String(msg.text ?? '').trim().slice(0, 80);
   if (!name || !text) return;
+  if (!player.messageRateLimiter.allow()) return;
 
   const target = world.findPlayer(name);
   if (!target || target === player) {
