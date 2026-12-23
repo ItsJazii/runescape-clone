@@ -36,7 +36,7 @@ import { Skill, SKILL_NAMES } from '../shared/skills.ts';
 import type { PlacedObject } from '../shared/world/terrain.ts';
 import { castCombatSpell, consumeRunes, hasRunes } from './combat.ts';
 import { Npc } from './npc.ts';
-import { normaliseName, Player } from './player.ts';
+import { accountKey, Player } from './player.ts';
 import { startDialogue } from './dialogue.ts';
 import type { World } from './world.ts';
 
@@ -782,7 +782,7 @@ export function handleItemAction(world: World, player: Player, slot: number, ite
     case 'Drop': {
       player.resetInteraction();
       const amount = player.inventory.removeSlot(slot);
-      world.addGroundItem(itemId, amount, player.x, player.y, player.plane, normaliseName(player.username));
+      world.addGroundItem(itemId, amount, player.x, player.y, player.plane, accountKey(player.username));
       player.sendInventory();
       player.recalculateBonuses();
       player.sendEquipment();

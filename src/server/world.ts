@@ -20,7 +20,7 @@ import type { ItemSpawn, PlacedObject, WorldMap } from '../shared/world/terrain.
 import { applyDamage, combatDistance, performNpcAttack, performPlayerAttack, playerCanReach } from './combat.ts';
 import type { Entity } from './entity.ts';
 import { Npc } from './npc.ts';
-import { Player, normaliseName, sameName } from './player.ts';
+import { accountKey, Player, sameName } from './player.ts';
 
 export interface GroundItem {
   item: number;
@@ -273,7 +273,7 @@ export class World {
   }
 
   private canAccessGroundItem(g: GroundItem, viewer: Player): boolean {
-    return g.privateTicks <= 0 || g.owner === normaliseName(viewer.username);
+    return g.privateTicks <= 0 || g.owner === accountKey(viewer.username);
   }
 
   groundItemsAt(x: number, y: number, plane: number, viewer: Player): GroundItem[] {
@@ -366,7 +366,7 @@ export class World {
   private dropLoot(npc: Npc, killer: Player | null): void {
     const drops = npc.def.drops;
     if (!drops) return;
-    const owner = killer ? normaliseName(killer.username) : null;
+    const owner = killer ? accountKey(killer.username) : null;
     for (const always of drops.always ?? []) {
       const amount = always.min + Math.floor(Math.random() * (always.max - always.min + 1));
       this.addGroundItem(always.item, amount, npc.x, npc.y, npc.plane, owner);
@@ -426,7 +426,7 @@ export class World {
         keptRemaining.set(entry.id, kept - take);
         amount -= take;
       }
-      if (amount > 0) this.addGroundItem(entry.id, amount, dropAt.x, dropAt.y, dropAt.plane, normaliseName(player.username));
+      if (amount > 0) this.addGroundItem(entry.id, amount, dropAt.x, dropAt.y, dropAt.plane, accountKey(player.username));
     }
 
     player.inventory.clear();

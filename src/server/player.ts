@@ -496,6 +496,10 @@ export function normaliseName(name: string): string {
   return name.trim().toLowerCase().replace(/_/g, ' ');
 }
 
+export function accountKey(name: string): string {
+  return normaliseName(name).replace(/ /g, '_').replace(/[^a-z0-9_-]/g, '');
+}
+
 /** Earning xp in these skills ticks off the matching Getting Started task. */
 const XP_TASKS: Partial<Record<Skill, string>> = {
   [Skill.WOODCUTTING]: 'chop',

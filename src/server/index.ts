@@ -29,7 +29,7 @@ import { createPasswordRecord, isValidPassword, LoginThrottle, verifyPassword } 
 import { handleBank, isValidAmount } from './bank.ts';
 import { dispatchDebugCommand } from './debug-command.ts';
 import { advanceDialogue } from './dialogue.ts';
-import { Player, normaliseName, sameName } from './player.ts';
+import { accountKey, Player, sameName } from './player.ts';
 import { writeSaveFile } from './save-file.ts';
 import { createStaticHandler } from './static.ts';
 import { World } from './world.ts';
@@ -56,9 +56,7 @@ const loginThrottle = new LoginThrottle();
 /* ------------------------------------------------------------------ */
 
 function savePath(username: string): string {
-  // Normalise first so "Bob Smith" and "bob_smith" resolve to the same save.
-  const file = normaliseName(username).replace(/ /g, '_').replace(/[^a-z0-9_-]/g, '');
-  return join(SAVE_DIR, `${file}.json`);
+  return join(SAVE_DIR, `${accountKey(username)}.json`);
 }
 
 async function loadPlayer(username: string, password: string): Promise<{ player: Player; needsPassword: boolean } | null> {
