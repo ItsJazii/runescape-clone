@@ -291,15 +291,7 @@ function handleMessage(player: Player, msg: ClientMessage): void {
         range: 0,
         valid: () => world.groundItems.includes(target),
         exec: () => {
-          if (player.inventory.roomFor(target.item, target.amount) < target.amount) {
-            player.message('Your inventory is too full to hold that.');
-            return;
-          }
-          player.inventory.add(target.item, target.amount);
-          world.takeGroundItem(target);
-          player.sendInventory();
-          player.recalculateBonuses();
-          player.sendEquipment();
+          if (!world.pickupGroundItem(player, target)) return;
           player.playAnimation('pickup', world.tick);
           player.completeTask('loot');
         },
