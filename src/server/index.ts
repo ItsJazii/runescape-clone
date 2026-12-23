@@ -6,7 +6,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 
 import '../shared/data/all.ts';
 import { DEFAULT_PORT, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, TICK_MS } from '../shared/constants.ts';
-import { EQUIP_SLOT_COUNT, EquipSlot, itemDef, itemByName, isStackable } from '../shared/data/items.ts';
+import { itemDef, itemByName } from '../shared/data/items.ts';
 import { shopDef } from '../shared/data/shops.ts';
 import { spellById } from '../shared/data/spells.ts';
 import type { ClientMessage } from '../shared/net.ts';
@@ -26,6 +26,7 @@ import {
   unequipItem,
 } from './actions.ts';
 import { createPasswordRecord, isValidPassword, LoginThrottle, verifyPassword } from './auth.ts';
+import { handleBank, isValidAmount } from './bank.ts';
 import { dispatchDebugCommand } from './debug-command.ts';
 import { advanceDialogue } from './dialogue.ts';
 import { Player, normaliseName, sameName } from './player.ts';
@@ -545,90 +546,6 @@ function handlePrivateMessage(player: Player, msg: Extract<ClientMessage, { t: '
   player.send({ t: 'private', name: target.username, text, outgoing: true });
   if (target.ignoring(player.username)) return;
   target.send({ t: 'private', name: player.username, text, outgoing: false });
-}
-
-/* ------------------------------------------------------------------ */
-/* Banking                                                            */
-/* ------------------------------------------------------------------ */
-
-function isValidAmount(amount: number | undefined): boolean {
-  const value = amount ?? 1;
-  return Number.isSafeInteger(value) && value > 0;
-}
-
-function handleBank(player: Player, msg: Extract<ClientMessage, { t: 'bank' }>): void {
-  switch (msg.action) {
-    case 'close':
-      player.closeInterface();
-      return;
-    case 'setNoted':
-      player.bankNoted = !!msg.noted;
-      player.sendBank();
-      return;
-    case 'deposit': {
-      if (player.openInterface !== 'bank' || msg.slot === undefined) return;
-      if (!isValidAmount(msg.amount)) return;
-      const stack = player.inventory.get(msg.slot);
-      if (!stack) return;
-      const amount = Math.min(msg.amount ?? 1, player.inventory.count(stack.id));
-      const moved = player.bank.add(stack.id, amount);
-      if (moved === 0) {
-        player.message('Your bank is full.');
-        return;
-      }
-      if (isStackable(stack.id)) player.inventory.removeSlot(msg.slot, moved);
-      else player.inventory.remove(stack.id, moved);
-      player.bank.compact();
-      player.sendBank();
-      player.sendInventory();
-      player.recalculateBonuses();
-      return;
-    }
-    case 'depositAll': {
-      for (const [, stack] of [...player.inventory.entries()]) {
-        const moved = player.bank.add(stack.id, stack.amount);
-        if (moved > 0) player.inventory.remove(stack.id, moved);
-      }
-      player.bank.compact();
-      player.sendBank();
-      player.sendInventory();
-      player.recalculateBonuses();
-      player.sendEquipment();
-      return;
-    }
-    case 'depositEquipment': {
-      for (let slot = 0; slot < EQUIP_SLOT_COUNT; slot++) {
-        const id = player.equipment.ids[slot];
-        if (id < 0) continue;
-        const moved = player.bank.add(id, player.equipment.amounts[slot]);
-        if (moved > 0) player.equipment.setSlot(slot, -1, 0);
-      }
-      player.bank.compact();
-      player.recalculateBonuses();
-      player.sendBank();
-      player.sendEquipment();
-      return;
-    }
-    case 'withdraw': {
-      if (player.openInterface !== 'bank' || msg.slot === undefined) return;
-      if (!isValidAmount(msg.amount)) return;
-      const stack = player.bank.get(msg.slot);
-      if (!stack) return;
-      const wanted = Math.min(msg.amount ?? 1, stack.amount);
-      const room = player.inventory.roomFor(stack.id, wanted);
-      if (room === 0) {
-        player.message('Your inventory is full.');
-        return;
-      }
-      const moved = player.inventory.add(stack.id, room);
-      player.bank.removeSlot(msg.slot, moved);
-      player.bank.compact();
-      player.sendBank();
-      player.sendInventory();
-      player.recalculateBonuses();
-      return;
-    }
-  }
 }
 
 /* ------------------------------------------------------------------ */
