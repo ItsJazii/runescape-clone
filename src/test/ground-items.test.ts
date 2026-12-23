@@ -21,6 +21,26 @@ function latestSync(player: Player): Extract<ServerMessage, { t: 'sync' }> | und
 }
 
 describe('private ground-item ownership', () => {
+  it('does not merge a fresh private drop into an expired public stack', () => {
+    const world = new World();
+    const owner = normaliseName('Player_A');
+    world.addGroundItem(995, 100, 3200, 3200, 0, owner);
+    const existing = world.groundItems.find((item) => item.owner === owner && item.item === 995);
+    assert.ok(existing);
+
+    for (let tick = 0; tick < GROUND_ITEM_PRIVATE_TICKS; tick++) world.process();
+    assert.equal(existing.privateTicks, 0);
+
+    world.addGroundItem(995, 25, 3200, 3200, 0, owner);
+    const stacks = world.groundItems.filter(
+      (item) => item.owner === owner && item.item === 995 && item.x === 3200 && item.y === 3200,
+    );
+    assert.equal(stacks.length, 2);
+    assert.equal(existing.amount, 100);
+    assert.equal(stacks.find((item) => item !== existing)?.amount, 25);
+    assert.equal(stacks.find((item) => item !== existing)?.privateTicks, GROUND_ITEM_PRIVATE_TICKS);
+  });
+
   it('does not transfer private drops to a replacement player slot', () => {
     const world = new World();
     const playerA = new Player('Player_A');

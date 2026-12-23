@@ -243,7 +243,10 @@ export class World {
     if (amount <= 0 || !itemDef(item)) return;
     if (isStackable(item)) {
       const existing = this.groundItems.find(
-        (g) => g.item === item && g.x === x && g.y === y && g.plane === plane && g.owner === owner,
+        (g) => g.item === item && g.x === x && g.y === y && g.plane === plane
+          && (owner === null
+            ? g.privateTicks <= 0
+            : g.privateTicks > 0 && g.owner === owner),
       );
       if (existing) {
         existing.amount += amount;
