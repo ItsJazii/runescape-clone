@@ -19,7 +19,7 @@ import { Skill } from '../shared/skills.ts';
 import { distanceTo } from '../shared/world/pathfinding.ts';
 import type { Entity } from './entity.ts';
 import { Npc } from './npc.ts';
-import { Player } from './player.ts';
+import { accountKey, Player } from './player.ts';
 import type { World } from './world.ts';
 
 /* ------------------------------------------------------------------ */
@@ -156,7 +156,7 @@ function performRangedAttack(world: World, player: Player, target: Entity): void
     player.sendEquipment();
     // Ammo drops on the floor at the target 80% of the time.
     if (Math.random() < 0.8 && ammoSlot >= 0) {
-      world.addGroundItem(ammoSlot, 1, target.x, target.y, target.plane, player.index);
+      world.addGroundItem(ammoSlot, 1, target.x, target.y, target.plane, accountKey(player.username));
     }
   }
 

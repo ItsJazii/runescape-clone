@@ -20,7 +20,7 @@ import type { ItemSpawn, PlacedObject, WorldMap } from '../shared/world/terrain.
 import { applyDamage, combatDistance, performNpcAttack, performPlayerAttack, playerCanReach } from './combat.ts';
 import type { Entity } from './entity.ts';
 import { Npc } from './npc.ts';
-import { Player, sameName } from './player.ts';
+import { accountKey, Player, sameName } from './player.ts';
 
 export interface GroundItem {
   item: number;
@@ -28,8 +28,8 @@ export interface GroundItem {
   x: number;
   y: number;
   plane: number;
-  /** Player index that owns it during the private window, or -1. */
-  owner: number;
+  /** Normalised account name that owns it during the private window, or null. */
+  owner: string | null;
   privateTicks: number;
   despawnTicks: number;
   /** Respawning world spawn this came from. */
@@ -99,7 +99,7 @@ export class World {
         x: spawn.x,
         y: spawn.y,
         plane: spawn.plane,
-        owner: -1,
+        owner: null,
         privateTicks: 0,
         despawnTicks: Number.MAX_SAFE_INTEGER,
         spawn,
@@ -239,11 +239,14 @@ export class World {
   /* Ground items                                                      */
   /* ---------------------------------------------------------------- */
 
-  addGroundItem(item: number, amount: number, x: number, y: number, plane: number, owner = -1): void {
+  addGroundItem(item: number, amount: number, x: number, y: number, plane: number, owner: string | null = null): void {
     if (amount <= 0 || !itemDef(item)) return;
     if (isStackable(item)) {
       const existing = this.groundItems.find(
-        (g) => g.item === item && g.x === x && g.y === y && g.plane === plane && g.owner === owner,
+        (g) => g.item === item && g.x === x && g.y === y && g.plane === plane
+          && (owner === null
+            ? g.privateTicks <= 0
+            : g.privateTicks > 0 && g.owner === owner),
       );
       if (existing) {
         existing.amount += amount;
@@ -258,7 +261,7 @@ export class World {
       y,
       plane,
       owner,
-      privateTicks: owner >= 0 ? GROUND_ITEM_PRIVATE_TICKS : 0,
+      privateTicks: owner === null ? 0 : GROUND_ITEM_PRIVATE_TICKS,
       despawnTicks: GROUND_ITEM_DESPAWN_TICKS,
     });
   }
@@ -269,10 +272,35 @@ export class World {
     if (g.spawn) this.itemRespawns.push({ spawn: g.spawn, tick: this.tick + g.spawn.respawn });
   }
 
+  private canAccessGroundItem(g: GroundItem, viewer: Player): boolean {
+    return g.privateTicks <= 0 || g.owner === accountKey(viewer.username);
+  }
+
   groundItemsAt(x: number, y: number, plane: number, viewer: Player): GroundItem[] {
     return this.groundItems.filter(
-      (g) => g.x === x && g.y === y && g.plane === plane && (g.privateTicks <= 0 || g.owner === viewer.index),
+      (g) => g.x === x && g.y === y && g.plane === plane && this.canAccessGroundItem(g, viewer),
     );
+  }
+
+  visibleGroundItems(viewer: Player): GroundItem[] {
+    return this.groundItems.filter(
+      (g) => g.plane === viewer.plane && chebyshev(g.x, g.y, viewer.x, viewer.y) <= VIEW_DISTANCE
+        && this.canAccessGroundItem(g, viewer),
+    );
+  }
+
+  pickupGroundItem(player: Player, target: GroundItem): boolean {
+    if (!this.groundItems.includes(target) || !this.canAccessGroundItem(target, player)) return false;
+    if (player.inventory.roomFor(target.item, target.amount) < target.amount) {
+      player.message('Your inventory is too full to hold that.');
+      return false;
+    }
+    player.inventory.add(target.item, target.amount);
+    this.takeGroundItem(target);
+    player.sendInventory();
+    player.recalculateBonuses();
+    player.sendEquipment();
+    return true;
   }
 
   /* ---------------------------------------------------------------- */
@@ -338,7 +366,7 @@ export class World {
   private dropLoot(npc: Npc, killer: Player | null): void {
     const drops = npc.def.drops;
     if (!drops) return;
-    const owner = killer?.index ?? -1;
+    const owner = killer ? accountKey(killer.username) : null;
     for (const always of drops.always ?? []) {
       const amount = always.min + Math.floor(Math.random() * (always.max - always.min + 1));
       this.addGroundItem(always.item, amount, npc.x, npc.y, npc.plane, owner);
@@ -355,7 +383,7 @@ export class World {
     }
   }
 
-  private rollDrop(drop: Drop, npc: Npc, owner: number): void {
+  private rollDrop(drop: Drop, npc: Npc, owner: string | null): void {
     if (drop.rdt) {
       const roll = Math.random() * RARE_DROP_TABLE_SIZE;
       let acc = 0;
@@ -398,7 +426,7 @@ export class World {
         keptRemaining.set(entry.id, kept - take);
         amount -= take;
       }
-      if (amount > 0) this.addGroundItem(entry.id, amount, dropAt.x, dropAt.y, dropAt.plane, player.index);
+      if (amount > 0) this.addGroundItem(entry.id, amount, dropAt.x, dropAt.y, dropAt.plane, accountKey(player.username));
     }
 
     player.inventory.clear();
@@ -666,7 +694,7 @@ export class World {
         x: s.x,
         y: s.y,
         plane: s.plane,
-        owner: -1,
+        owner: null,
         privateTicks: 0,
         despawnTicks: Number.MAX_SAFE_INTEGER,
         spawn: s,
@@ -697,10 +725,7 @@ export class World {
       }
 
       const items: NetGroundItem[] = [];
-      for (const g of this.groundItems) {
-        if (g.plane !== player.plane) continue;
-        if (chebyshev(g.x, g.y, player.x, player.y) > VIEW_DISTANCE) continue;
-        if (g.privateTicks > 0 && g.owner !== player.index) continue;
+      for (const g of this.visibleGroundItems(player)) {
         items.push({ x: g.x, y: g.y, p: g.plane, item: g.item, amount: g.amount });
       }
 
@@ -779,4 +804,3 @@ export class World {
 }
 
 export { TICK_MS, Flag, npcDef };
-

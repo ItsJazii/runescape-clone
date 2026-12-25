@@ -29,7 +29,7 @@ import { createPasswordRecord, isValidPassword, LoginThrottle, verifyPassword } 
 import { handleBank, isValidAmount } from './bank.ts';
 import { dispatchDebugCommand } from './debug-command.ts';
 import { advanceDialogue } from './dialogue.ts';
-import { Player, normaliseName, sameName } from './player.ts';
+import { accountKey, Player, sameName } from './player.ts';
 import { writeSaveFile } from './save-file.ts';
 import { createStaticHandler } from './static.ts';
 import { World } from './world.ts';
@@ -56,9 +56,7 @@ const loginThrottle = new LoginThrottle();
 /* ------------------------------------------------------------------ */
 
 function savePath(username: string): string {
-  // Normalise first so "Bob Smith" and "bob_smith" resolve to the same save.
-  const file = normaliseName(username).replace(/ /g, '_').replace(/[^a-z0-9_-]/g, '');
-  return join(SAVE_DIR, `${file}.json`);
+  return join(SAVE_DIR, `${accountKey(username)}.json`);
 }
 
 async function loadPlayer(username: string, password: string): Promise<{ player: Player; needsPassword: boolean } | null> {
@@ -291,15 +289,7 @@ function handleMessage(player: Player, msg: ClientMessage): void {
         range: 0,
         valid: () => world.groundItems.includes(target),
         exec: () => {
-          if (player.inventory.roomFor(target.item, target.amount) < target.amount) {
-            player.message('Your inventory is too full to hold that.');
-            return;
-          }
-          player.inventory.add(target.item, target.amount);
-          world.takeGroundItem(target);
-          player.sendInventory();
-          player.recalculateBonuses();
-          player.sendEquipment();
+          if (!world.pickupGroundItem(player, target)) return;
           player.playAnimation('pickup', world.tick);
           player.completeTask('loot');
         },
