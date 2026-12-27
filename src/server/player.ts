@@ -49,6 +49,11 @@ export interface DialogueState {
   data?: Record<string, unknown>;
 }
 
+function normaliseStyleIndex(index: unknown, styleCount: number): number {
+  if (typeof index !== 'number' || !Number.isFinite(index) || !Number.isInteger(index)) return 0;
+  return Math.max(0, Math.min(index, styleCount - 1));
+}
+
 export class Player extends Entity {
   readonly username: string;
   readonly outgoing: ServerMessage[] = [];
@@ -211,6 +216,7 @@ export class Player extends Entity {
   }
 
   sendStyle(): void {
+    this.styleIndex = normaliseStyleIndex(this.styleIndex, this.styles.length);
     this.send({ t: 'style', index: this.styleIndex, autoRetaliate: this.autoRetaliate, autocast: this.autocastSpell });
   }
 
@@ -308,7 +314,8 @@ export class Player extends Entity {
 
   get style(): StyleOption {
     const list = this.styles;
-    return list[Math.min(this.styleIndex, list.length - 1)];
+    this.styleIndex = normaliseStyleIndex(this.styleIndex, list.length);
+    return list[this.styleIndex];
   }
 
   get attackSpeed(): number {
@@ -483,6 +490,7 @@ export class Player extends Entity {
     if (data.inventory) this.inventory.load(data.inventory.items, data.inventory.amounts);
     if (data.equipment) this.equipment.load(data.equipment.items, data.equipment.amounts);
     if (data.bank) this.bank.load(data.bank.items, data.bank.amounts);
+    this.styleIndex = normaliseStyleIndex(this.styleIndex, this.styles.length);
     this.recalculateBonuses();
   }
 }

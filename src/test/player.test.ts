@@ -4,7 +4,9 @@ import { describe, it } from 'node:test';
 import '../shared/data/all.ts';
 import { TASKS } from '../shared/data/tasks.ts';
 import { Skill, levelForXp, xpForLevel } from '../shared/skills.ts';
+import { performPlayerAttack } from '../server/combat.ts';
 import { Player, normaliseName, sameName } from '../server/player.ts';
+import { World } from '../server/world.ts';
 
 describe('normaliseName', () => {
   it('lowercases and trims', () => {
@@ -49,6 +51,33 @@ describe('new players', () => {
     const player = new Player('Tester');
     assert.deepEqual(player.friends, []);
     assert.deepEqual(player.ignores, []);
+  });
+});
+
+describe('attack style index safety', () => {
+  it('keeps invalid style indices safe for attacks and save loading', () => {
+    const world = new World();
+    const attacker = new Player('Attacker');
+    const target = new Player('Target');
+    world.addPlayer(attacker);
+    world.addPlayer(target);
+
+    for (const [index, expected] of [[0.5, 0], [-1, 0], [99, 2], [Number.NaN, 0]] as const) {
+      attacker.styleIndex = index;
+      attacker.attackDelay = 0;
+      target.dead = false;
+      target.hitpoints = target.maxHitpoints;
+      assert.doesNotThrow(() => {
+        assert.ok(attacker.style);
+        performPlayerAttack(world, attacker, target);
+      });
+      assert.equal(attacker.styleIndex, expected);
+    }
+
+    const restored = new Player('Restored');
+    restored.deserialise({ styleIndex: Number.NaN });
+    assert.equal(restored.styleIndex, 0);
+    assert.ok(restored.style);
   });
 });
 
