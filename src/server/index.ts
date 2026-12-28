@@ -348,6 +348,7 @@ function handleMessage(player: Player, msg: ClientMessage): void {
       return;
 
     case 'setStyle':
+      if (!Number.isInteger(msg.index)) return;
       player.styleIndex = Math.max(0, Math.min(msg.index, player.styles.length - 1));
       player.sendStyle();
       return;
