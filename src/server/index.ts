@@ -359,6 +359,7 @@ function handleMessage(player: Player, msg: ClientMessage): void {
       return;
 
     case 'prayer':
+      if (player.dead) return;
       player.togglePrayer(msg.id);
       return;
 
