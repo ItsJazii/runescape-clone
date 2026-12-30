@@ -393,6 +393,7 @@ export class Player extends Entity {
   /* ---------------------------------------------------------------- */
 
   togglePrayer(id: number): void {
+    if (this.dead) return;
     const def = PRAYERS[id];
     if (!def) return;
     if (this.activePrayers.has(id)) {

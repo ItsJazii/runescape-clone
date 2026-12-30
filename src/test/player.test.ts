@@ -5,7 +5,7 @@ import '../shared/data/all.ts';
 import { TASKS } from '../shared/data/tasks.ts';
 import { Skill, levelForXp, xpForLevel } from '../shared/skills.ts';
 import { performPlayerAttack } from '../server/combat.ts';
-import { Player, normaliseName, sameName } from '../server/player.ts';
+import { accountKey, Player, normaliseName, sameName } from '../server/player.ts';
 import { World } from '../server/world.ts';
 
 describe('normaliseName', () => {
@@ -78,6 +78,27 @@ describe('attack style index safety', () => {
     restored.deserialise({ styleIndex: Number.NaN });
     assert.equal(restored.styleIndex, 0);
     assert.ok(restored.style);
+  });
+});
+
+describe('dead-player prayer state', () => {
+  it('ignores Protect Item after death and keeps only three items', () => {
+    const world = new World();
+    const player = new Player('DeadPrayer');
+    world.addPlayer(player);
+    for (const id of [1277, 1171, 841, 1351, 1265]) player.inventory.add(id, 1);
+    player.xp[Skill.PRAYER] = xpForLevel(99);
+    player.levels[Skill.PRAYER] = 99;
+    player.prayerPoints = 99;
+
+    world.killEntity(player, null);
+    player.togglePrayer(10);
+    assert.ok(!player.activePrayers.has(10));
+
+    for (let i = 0; i < 4; i++) world.process();
+
+    assert.equal([...player.inventory.entries()].length, 3);
+    assert.equal(world.groundItems.filter((item) => item.owner === accountKey(player.username)).length, 2);
   });
 });
 
