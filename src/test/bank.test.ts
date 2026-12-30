@@ -3,8 +3,38 @@ import { describe, it } from 'node:test';
 
 import '../shared/data/all.ts';
 import { EquipSlot } from '../shared/data/items.ts';
+import { BANKER, HANS } from '../shared/data/npcs.ts';
+import { handleNpcAction } from '../server/actions.ts';
 import { handleBank } from '../server/bank.ts';
 import { Player } from '../server/player.ts';
+import { World } from '../server/world.ts';
+
+describe('NPC banking', () => {
+  it('only opens a bank at an NPC offering Bank on the player’s floor', () => {
+    const world = new World();
+    const player = new Player('BankCustomer');
+    world.addPlayer(player);
+    const banker = world.npcs.find((npc) => npc.def === BANKER && npc.plane > 0);
+    const hans = world.npcs.find((npc) => npc.def === HANS);
+    assert.ok(banker);
+    assert.ok(hans);
+
+    player.teleport(hans.x, hans.y, hans.plane);
+    handleNpcAction(world, player, hans.index, 'Bank');
+    world.process();
+    assert.equal(player.openInterface, null);
+
+    player.teleport(banker.x, banker.y, banker.plane - 1);
+    handleNpcAction(world, player, banker.index, 'Bank');
+    world.process();
+    assert.equal(player.openInterface, null);
+
+    player.teleport(banker.x, banker.y, banker.plane);
+    handleNpcAction(world, player, banker.index, 'Bank');
+    world.process();
+    assert.equal(player.openInterface, 'bank');
+  });
+});
 
 describe('handleBank', () => {
   it('rejects depositAll, depositEquipment, and setNoted when the bank is not open', () => {

@@ -1037,6 +1037,8 @@ export function handleItemOnObject(world: World, player: Player, slot: number, o
 export function handleNpcAction(world: World, player: Player, npcIndex: number, action: string): void {
   const npc = world.npcs[npcIndex];
   if (!npc || npc.dead) return;
+  const banking = action === 'Bank';
+  if (banking && (npc.plane !== player.plane || !npc.def.options.includes('Bank'))) return;
 
   if (action === 'Examine') {
     player.message(npc.def.examine);
@@ -1091,7 +1093,7 @@ export function handleNpcAction(world: World, player: Player, npcIndex: number, 
           player.message('Nothing interesting happens.');
       }
     },
-    () => !npc.dead,
+    () => !npc.dead && (!banking || npc.plane === player.plane),
   );
 }
 
