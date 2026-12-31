@@ -694,6 +694,7 @@ export function produce(
   xp: number,
   times: number,
   delay = 3,
+  byproducts: [number, number][] = [],
 ): void {
   if (player.levels[skill] < level) {
     player.message(`You need a ${SKILL_NAMES[skill]} level of ${level} to make this.`);
@@ -712,6 +713,7 @@ export function produce(
       }
       for (const [item, qty] of inputs) p.inventory.remove(item, qty);
       p.inventory.add(output, outputAmount);
+      for (const [item, qty] of byproducts) p.inventory.add(item, qty);
       p.addXp(skill, xp);
       p.sendInventory();
       p.playAnimation('craft', 0);
@@ -969,10 +971,7 @@ export function handleItemOnItem(world: World, player: Player, slotA: number, sl
   }
   // Pot of flour + bucket of water -> dough
   if (pair(1933, 1929)) {
-    produce(player, Skill.COOKING, 1, [[1933, 1], [1929, 1]], 2307, 1, 0, 1, 2);
-    player.inventory.add(1931, 1);
-    player.inventory.add(1925, 1);
-    player.sendInventory();
+    produce(player, Skill.COOKING, 1, [[1933, 1], [1929, 1]], 2307, 1, 0, 1, 2, [[1931, 1], [1925, 1]]);
     return;
   }
   player.message('Nothing interesting happens.');
